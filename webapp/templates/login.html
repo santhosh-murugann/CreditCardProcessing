@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}SecurePay - Log In{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="shield-icon">&#128272;</div>
+    <h2>Log In</h2>
+    <p style="text-align: center; color: #aaa; margin-bottom: 25px;">
+        Sign in to access your profile and passkeys.
+    </p>
+
+    <form method="POST" action="/login">
+        <div class="form-group">
+            <label for="email">Email Address</label>
+            <input type="email" id="email" name="email" placeholder="jane@example.com"
+                   value="{{ email or '' }}" required>
+        </div>
+
+        <div class="form-group">
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password"
+                   placeholder="Your password" required>
+        </div>
+
+        <button type="submit" class="btn btn-primary">&#128272; Log In</button>
+    </form>
+
+    <p style="text-align: center; color: #aaa; margin-top: 20px; font-size: 0.9rem;">
+        Don't have an account?
+        <a href="/signup" style="color: #00d4ff; text-decoration: none;">Sign up</a>
+    </p>
+</div>
+{% endblock %}

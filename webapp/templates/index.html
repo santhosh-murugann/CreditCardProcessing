@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}SecurePay - Home{% endblock %}
+
+{% block content %}
+<div class="hero">
+    <h1>Secure Credit Card Payments</h1>
+    <p>Protected with Passkey Authentication & Machine Learning Fraud Detection</p>
+    <a href="/payment" class="btn btn-primary" style="width: auto; padding: 14px 40px; display: inline-block; text-decoration: none;">
+        Make a Payment
+    </a>
+
+    <div class="features">
+        <div class="feature">
+            <div class="icon">&#128179;</div>
+            <h3>Card Validation</h3>
+            <p>Luhn algorithm verification</p>
+        </div>
+        <div class="feature">
+            <div class="icon">&#128272;</div>
+            <h3>WebAuthn Passkey</h3>
+            <p>FIDO2 biometric authentication</p>
+        </div>
+        <div class="feature">
+            <div class="icon">&#129302;</div>
+            <h3>ML Detection</h3>
+            <p>Fraud pattern analysis</p>
+        </div>
+        <div class="feature">
+            <div class="icon">&#9989;</div>
+            <h3>Secure</h3>
+            <p>End-to-end protection</p>
+        </div>
+    </div>
+</div>
+
+<div class="card" style="margin-top: 30px; text-align: center;">
+    <h2 style="font-size: 1.1rem;">How It Works</h2>
+    <p style="color: #aaa; margin-top: 10px;">
+        1. Enter card details &rarr; 2. Register a passkey (first time) &rarr; 3. Authenticate with biometrics &rarr; 4. ML fraud check<br>
+        <br>
+        <span style="color: #888; font-size: 0.85rem;">Uses <strong style="color: #00d4ff;">WebAuthn / FIDO2</strong> passkey authentication + <strong style="color: #00d4ff;">Random Forest ML</strong> fraud detection trained on 284K+ transactions.</span>
+    </p>
+</div>
+{% endblock %}

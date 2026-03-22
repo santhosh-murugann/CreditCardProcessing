@@ -1,0 +1,43 @@
+sequenceDiagram
+    autonumber
+    %% Participants
+    actor User as User
+    participant Device as User Device<br/>(Private Key)
+    participant API as API Gateway
+    participant PKS as Passkey Service
+    participant ML as Machine Learning<br/>Model
+    participant PK_DB as Passkey<br/>Public Key DB
+    participant Tx_DB as Transaction<br/>History DB
+
+    %% Step 1: Initiation
+    Note over User, Device: 1. User initiates payment
+    User->>Device: Approve Transaction (Biometrics)
+    Note right of Device: Signs transaction data<br/>using Passkey Private Key
+    Device->>API: Send Signed Request
+
+    %% Step 2: Parallel Processing
+    Note over API, Tx_DB: 2. API Gateway splits request for verification
+    
+    par Passkey Verification Path
+        API->>PKS: Verify Signature
+        PKS->>PK_DB: Fetch User's Public Key
+        PK_DB-->>PKS: Return Public Key
+        PKS-->>API: Signature Valid / Invalid
+    and Fraud Detection Path
+        API->>ML: Analyze Transaction Risk
+        ML->>Tx_DB: Fetch User History
+        Tx_DB-->>ML: Return History Data
+        ML-->>API: Fraud Risk Score (Low/High)
+    end
+
+    %% Step 3: Decision
+    Note over API: 3. Gateway aggregates results
+    alt Valid Signature AND Low Risk
+        API-->>Device: Transaction Approved
+        Device-->>User: Payment Successful
+    else Invalid Signature OR High Risk
+        API-->>Device: Transaction Declined
+        Device-->>User: Payment Failed
+    end
+
+

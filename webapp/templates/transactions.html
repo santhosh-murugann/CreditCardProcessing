@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}SecurePay - Transaction History{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>&#128203; Transaction History</h2>
+
+    {% if transactions %}
+    <div style="overflow-x: auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Transaction ID</th>
+                    <th>Card</th>
+                    <th>Amount</th>
+                    <th>Risk</th>
+                    <th>Status</th>
+                    <th>Date</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for txn in transactions %}
+                <tr>
+                    <td><a href="/confirmation/{{ txn.id }}" style="color: #00d4ff; text-decoration: none;">{{ txn.id }}</a></td>
+                    <td>{{ txn.card }}</td>
+                    <td>${{ txn.amount }}</td>
+                    <td>
+                        {% if txn.fraud_check %}
+                            <span style="color: {% if txn.fraud_check.risk_level == 'HIGH' %}#ff6b6b{% elif txn.fraud_check.risk_level == 'MEDIUM' %}#ffd54f{% else %}#69f0ae{% endif %};">
+                                {{ txn.fraud_check.risk_level }} ({{ txn.fraud_check.risk_score }}%)
+                            </span>
+                        {% else %}
+                            <span style="color: #888;">N/A</span>
+                        {% endif %}
+                    </td>
+                    <td class="{% if txn.status == 'BLOCKED' %}status-blocked{% else %}status-success{% endif %}">{{ txn.status }}</td>
+                    <td>{{ txn.timestamp }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p style="text-align: center; color: #888; padding: 40px 0;">
+        No transactions yet. <a href="/payment" style="color: #00d4ff;">Make a payment</a> to get started.
+    </p>
+    {% endif %}
+</div>
+{% endblock %}

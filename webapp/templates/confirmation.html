@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}SecurePay - Confirmation{% endblock %}
+
+{% block content %}
+<div class="card" style="text-align: center;">
+    {% if transaction.status == 'BLOCKED' %}
+    <div style="font-size: 4rem; margin-bottom: 15px;">&#128680;</div>
+    <h2 style="color: #ff6b6b;">Transaction Blocked</h2>
+    <p style="color: #aaa; margin-bottom: 25px;">Our ML fraud detection system flagged this transaction as suspicious.</p>
+    {% else %}
+    <div style="font-size: 4rem; margin-bottom: 15px;">&#9989;</div>
+    <h2 style="color: #69f0ae;">Payment Successful!</h2>
+    <p style="color: #aaa; margin-bottom: 25px;">Your transaction has been processed securely.</p>
+    {% endif %}
+
+    <div style="text-align: left;">
+        <div class="summary-item">
+            <span class="label">Transaction ID</span>
+            <span class="value" style="color: #00d4ff;">{{ transaction.id }}</span>
+        </div>
+        <div class="summary-item">
+            <span class="label">Card</span>
+            <span class="value">{{ transaction.card }}</span>
+        </div>
+        <div class="summary-item">
+            <span class="label">Cardholder</span>
+            <span class="value">{{ transaction.holder }}</span>
+        </div>
+        <div class="summary-item">
+            <span class="label">Amount</span>
+            <span class="value" style="color: {% if transaction.status == 'BLOCKED' %}#ff6b6b{% else %}#69f0ae{% endif %}; font-size: 1.2rem;">${{ transaction.amount }}</span>
+        </div>
+        <div class="summary-item">
+            <span class="label">Status</span>
+            <span class="value {% if transaction.status == 'BLOCKED' %}status-blocked{% else %}status-success{% endif %}">{{ transaction.status }}</span>
+        </div>
+        <div class="summary-item">
+            <span class="label">Date</span>
+            <span class="value">{{ transaction.timestamp }}</span>
+        </div>
+    </div>
+
+    <!-- ML Fraud Detection Results -->
+    {% if transaction.fraud_check %}
+    <div style="margin-top: 25px; padding: 20px; border-radius: 12px;
+                background: {% if transaction.fraud_check.is_fraud %}rgba(255, 0, 0, 0.1){% else %}rgba(0, 200, 83, 0.1){% endif %};
+                border: 1px solid {% if transaction.fraud_check.is_fraud %}rgba(255, 0, 0, 0.3){% else %}rgba(0, 200, 83, 0.3){% endif %};">
+        <h3 style="color: {% if transaction.fraud_check.is_fraud %}#ff6b6b{% else %}#69f0ae{% endif %}; margin-bottom: 15px; font-size: 1rem;">
+            &#129302; ML Fraud Analysis
+        </h3>
+        <div style="text-align: left;">
+            <div class="summary-item">
+                <span class="label">Risk Level</span>
+                <span class="value" style="color: {% if transaction.fraud_check.risk_level == 'HIGH' %}#ff6b6b{% elif transaction.fraud_check.risk_level == 'MEDIUM' %}#ffd54f{% else %}#69f0ae{% endif %};">
+                    {{ transaction.fraud_check.risk_level }}
+                </span>
+            </div>
+            <div class="summary-item">
+                <span class="label">Risk Score</span>
+                <span class="value">{{ transaction.fraud_check.risk_score }}%</span>
+            </div>
+            <div class="summary-item">
+                <span class="label">Fraud Probability</span>
+                <span class="value">{{ "%.4f"|format(transaction.fraud_check.fraud_probability) }}</span>
+            </div>
+            <div class="summary-item">
+                <span class="label">Verdict</span>
+                <span class="value" style="color: {% if transaction.fraud_check.is_fraud %}#ff6b6b{% else %}#69f0ae{% endif %};">
+                    {% if transaction.fraud_check.is_fraud %}FRAUDULENT — Blocked{% else %}LEGITIMATE — Approved{% endif %}
+                </span>
+            </div>
+        </div>
+        <!-- Risk meter -->
+        <div style="margin-top: 15px;">
+            <div style="background: rgba(255,255,255,0.1); border-radius: 10px; height: 8px; overflow: hidden;">
+                <div style="height: 100%; width: {{ transaction.fraud_check.risk_score }}%;
+                            background: linear-gradient(90deg, #69f0ae, #ffd54f, #ff6b6b);
+                            border-radius: 10px; transition: width 1s;"></div>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.7rem; color: #666; margin-top: 4px;">
+                <span>Low Risk</span>
+                <span>High Risk</span>
+            </div>
+        </div>
+
+        <!-- Risk Factors -->
+        {% if transaction.fraud_check.factors %}
+        <div style="margin-top: 15px;">
+            <p style="color: #aaa; font-size: 0.8rem; margin-bottom: 8px;">Risk Factors:</p>
+            <ul style="list-style: none; padding: 0; margin: 0;">
+                {% for factor in transaction.fraud_check.factors %}
+                <li style="padding: 4px 0; font-size: 0.85rem; color: {% if 'No significant' in factor %}#69f0ae{% else %}#ffd54f{% endif %};">
+                    {% if 'No significant' in factor %}&#9989;{% else %}&#9888;&#65039;{% endif %} {{ factor }}
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <a href="/payment" class="btn btn-primary" style="text-decoration: none; display: block; margin-top: 25px;">
+        Make Another Payment
+    </a>
+    <a href="/transactions" class="btn btn-home" style="margin-top: 10px;">
+        View Transaction History
+    </a>
+</div>
+{% endblock %}

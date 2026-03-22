@@ -1,0 +1,41 @@
+# ─────────────────────────────────────────────────────────────
+#  SecurePay — Python Dependencies
+# ─────────────────────────────────────────────────────────────
+#
+#  FIRST-TIME SETUP (run once after cloning):
+#    python -m venv .venv
+#    source .venv/bin/activate          # macOS / Linux
+#    .venv\Scripts\activate             # Windows
+#    pip install -r webapp/requirements.txt
+#
+#  IF YOU GET  "ModuleNotFoundError: No module named 'xyz'":
+#    1. Make sure the venv is activated:
+#         source .venv/bin/activate
+#    2. Re-install all dependencies:
+#         pip install -r webapp/requirements.txt
+#    3. Then start the app:
+#         cd webapp
+#         python app.py
+# ─────────────────────────────────────────────────────────────
+
+# Web framework
+Flask==3.1.3
+Werkzeug==3.1.6
+
+# Database (MySQL via PyMySQL + SQLAlchemy ORM)
+Flask-SQLAlchemy==3.1.1
+SQLAlchemy==2.0.48
+PyMySQL==1.1.2
+cryptography==46.0.5
+
+# ML / Data
+numpy==2.4.3
+joblib==1.5.3
+scikit-learn>=1.5
+pandas>=2.2
+
+# WebAuthn (passkey authentication)
+# NOTE: The package name is 'webauthn' (not 'py-webauthn').
+# py-webauthn==0.0.4 is a different, outdated package that lacks
+# the webauthn.registration / webauthn.authentication submodules.
+webauthn>=2.0

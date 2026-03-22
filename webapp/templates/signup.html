@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}SecurePay - Create Account{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="shield-icon">&#128100;</div>
+    <h2>Create Account</h2>
+    <p style="text-align: center; color: #aaa; margin-bottom: 25px;">
+        Sign up to manage your passkeys and payment history.
+    </p>
+
+    <form method="POST" action="/signup">
+        <div class="form-group">
+            <label for="name">Full Name</label>
+            <input type="text" id="name" name="name" placeholder="Jane Doe"
+                   value="{{ name or '' }}" required>
+        </div>
+
+        <div class="form-group">
+            <label for="email">Email Address</label>
+            <input type="email" id="email" name="email" placeholder="jane@example.com"
+                   value="{{ email or '' }}" required>
+        </div>
+
+        <div class="form-group">
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password"
+                   placeholder="At least 8 characters" required minlength="8">
+        </div>
+
+        <div class="form-group">
+            <label for="confirm_password">Confirm Password</label>
+            <input type="password" id="confirm_password" name="confirm_password"
+                   placeholder="Repeat your password" required>
+        </div>
+
+        <button type="submit" class="btn btn-primary">&#128100; Create Account</button>
+    </form>
+
+    <p style="text-align: center; color: #aaa; margin-top: 20px; font-size: 0.9rem;">
+        Already have an account?
+        <a href="/login" style="color: #00d4ff; text-decoration: none;">Log in</a>
+    </p>
+</div>
+{% endblock %}

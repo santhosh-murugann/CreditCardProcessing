@@ -1,0 +1,632 @@
+{% extends "base.html" %}
+{% block title %}SecurePay - Payment{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>&#128179; Enter Card Details</h2>
+
+    <!-- ═══ SAVED CARDS SECTION ═══ -->
+    {% if saved_cards and saved_cards|length > 0 %}
+    <div style="margin-bottom: 20px; padding: 15px; border-radius: 12px; background: rgba(0,212,255,0.06); border: 1px solid rgba(0,212,255,0.15);">
+        <p style="color: #00d4ff; font-size: 0.85rem; margin-bottom: 12px;">&#128179; Your Saved Cards</p>
+        <div id="savedCardsList">
+            {% for card in saved_cards %}
+            <div class="saved-card-item" onclick="selectSavedCard({{ card.id }}, '{{ card.card_masked }}', '{{ card.card_holder }}', '{{ card.expiry }}')"
+                 style="display: flex; justify-content: space-between; align-items: center; padding: 12px 15px; margin-bottom: 8px; border-radius: 8px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); cursor: pointer; transition: all 0.2s;"
+                 onmouseover="this.style.borderColor='rgba(0,212,255,0.4)'" onmouseout="this.style.borderColor='rgba(255,255,255,0.1)'">
+                <div>
+                    <span style="color: #fff; font-weight: 500;">{{ card.card_label }}</span>
+                    <span style="color: #888; font-size: 0.8rem; margin-left: 10px;">{{ card.card_holder }} &middot; Exp {{ card.expiry }}</span>
+                </div>
+                <span style="color: #00d4ff; font-size: 0.8rem;">Use this &#8594;</span>
+            </div>
+            {% endfor %}
+        </div>
+        <p style="text-align: center; margin-top: 10px; margin-bottom: 0;">
+            <a href="#" onclick="showNewCardForm(); return false;" style="color: #00d4ff; font-size: 0.8rem; text-decoration: none;">+ Enter a new card instead</a>
+        </p>
+    </div>
+
+    <!-- Saved card quick-pay form (hidden until a saved card is selected) -->
+    <form method="POST" action="/payment" id="savedCardForm" style="display: none;">
+        <input type="hidden" name="saved_card_id" id="savedCardId">
+        <div style="padding: 15px; border-radius: 10px; background: rgba(0,212,255,0.08); margin-bottom: 15px;">
+            <p style="color: #00d4ff; font-size: 0.85rem; margin-bottom: 5px;">Selected Card</p>
+            <p id="selectedCardInfo" style="color: #fff; font-size: 1rem; margin: 0;"></p>
+        </div>
+        <div class="form-group">
+            <label for="saved_cvv">CVV</label>
+            <input type="password" id="saved_cvv" name="cvv" placeholder="***" maxlength="4" required autocomplete="cc-csc">
+        </div>
+        <div class="form-group">
+            <label for="saved_amount">Amount ($)</label>
+            <input type="number" id="saved_amount" name="amount" placeholder="0.00" min="0.01" step="0.01" required>
+        </div>
+
+        <!-- Fraud Detection Metadata (saved card) -->
+        <div style="border-top: 1px solid rgba(255,255,255,0.1); margin-top: 20px; padding-top: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <p style="color: #00d4ff; font-size: 0.85rem; margin: 0;">&#129302; Transaction Context (for fraud analysis)</p>
+                <!-- Mode toggle -->
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span id="scModeLabel" style="font-size: 0.75rem; color: #aaa;">Auto</span>
+                    <label style="position: relative; display: inline-block; width: 44px; height: 24px; margin: 0; cursor: pointer;">
+                        <input type="checkbox" id="scContextModeToggle" onchange="toggleScContextMode()"
+                               style="opacity: 0; width: 0; height: 0;" checked>
+                        <span style="position: absolute; inset: 0; background: rgba(255,255,255,0.15); border-radius: 24px; transition: 0.3s;"></span>
+                        <span id="scToggleDot" style="position: absolute; top: 3px; left: 23px; width: 18px; height: 18px; background: #00d4ff; border-radius: 50%; transition: 0.3s;"></span>
+                    </label>
+                    <span style="font-size: 0.75rem; color: #aaa;">Auto</span>
+                </div>
+            </div>
+            <input type="hidden" name="context_mode" id="scContextModeInput" value="auto">
+
+            <!-- ═══ MANUAL MODE (saved card) ═══ -->
+            <div id="scManualFields" style="display: none;">
+                <div class="form-group">
+                    <label for="sc_txn_type">Transaction Type</label>
+                    <select name="txn_type" id="sc_txn_type">
+                        <option value="">Select type</option>
+                        <option value="online_purchase">Online Purchase</option>
+                        <option value="in_store">In-Store / POS</option>
+                        <option value="contactless">Contactless / Tap</option>
+                        <option value="atm_withdrawal">ATM Withdrawal</option>
+                        <option value="phone_order">Phone / Mail Order</option>
+                        <option value="recurring">Recurring / Subscription</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="sc_merchant_category">Merchant Category</label>
+                    <select name="merchant_category" id="sc_merchant_category">
+                        <option value="retail" selected>Retail / Shopping</option>
+                        <option value="food_dining">Food & Dining</option>
+                        <option value="electronics">Electronics / Tech</option>
+                        <option value="travel">Travel / Airlines</option>
+                        <option value="gas_station">Gas Station / Fuel</option>
+                        <option value="entertainment">Entertainment / Gaming</option>
+                        <option value="healthcare">Healthcare / Pharmacy</option>
+                        <option value="utilities">Utilities / Bills</option>
+                        <option value="gift_cards">Gift Cards / Prepaid</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+
+                <div class="row">
+                    <div class="form-group">
+                        <label for="sc_country">Transaction Country</label>
+                        <select name="country" id="sc_country">
+                            <option value="domestic">Domestic</option>
+                            <option value="international">International</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="sc_device_type">Device</label>
+                        <select name="device_type" id="sc_device_type">
+                            <option value="desktop">Desktop / Laptop</option>
+                            <option value="mobile">Mobile Phone</option>
+                            <option value="tablet">Tablet</option>
+                            <option value="pos_terminal">POS Terminal</option>
+                            <option value="other">Other / Unknown</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="form-group">
+                        <label for="sc_txn_frequency">Transactions in last 24h</label>
+                        <input type="number" id="sc_txn_frequency" name="txn_frequency"
+                               placeholder="0" min="0" max="100" value="0">
+                    </div>
+                    <div class="form-group">
+                        <label for="sc_is_first_merchant">First time with this merchant?</label>
+                        <select name="is_first_merchant" id="sc_is_first_merchant">
+                            <option value="no">No</option>
+                            <option value="yes">Yes</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══ AUTO MODE (saved card) ═══ -->
+            <div id="scAutoFields">
+                <!-- Hidden fields populated by JS -->
+                <input type="hidden" name="txn_type" id="sc_auto_txn_type">
+                <input type="hidden" name="merchant_category" id="sc_auto_merchant_category">
+                <input type="hidden" name="country" id="sc_auto_country">
+                <input type="hidden" name="device_type" id="sc_auto_device_type">
+                <input type="hidden" name="txn_frequency" id="sc_auto_txn_frequency">
+                <input type="hidden" name="is_first_merchant" id="sc_auto_is_first_merchant">
+
+                <!-- Merchant category still required from user in auto mode -->
+                <div class="form-group">
+                    <label for="sc_merchant_select">Merchant Category <span style="color:#666;">(required)</span></label>
+                    <select id="sc_merchant_select" onchange="updateScAutoMerchant()">
+                        <option value="retail" selected>Retail / Shopping</option>
+                        <option value="food_dining">Food & Dining</option>
+                        <option value="electronics">Electronics / Tech</option>
+                        <option value="travel">Travel / Airlines</option>
+                        <option value="gas_station">Gas Station / Fuel</option>
+                        <option value="entertainment">Entertainment / Gaming</option>
+                        <option value="healthcare">Healthcare / Pharmacy</option>
+                        <option value="utilities">Utilities / Bills</option>
+                        <option value="gift_cards">Gift Cards / Prepaid</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+
+                <!-- Auto-detection status -->
+                <div id="scAutoStatus" style="padding: 15px; border-radius: 10px; background: rgba(0,212,255,0.08); border: 1px solid rgba(0,212,255,0.2);">
+                    <p style="color: #00d4ff; font-size: 0.8rem; margin-bottom: 10px;">&#128269; Auto-detected from your browser:</p>
+                    <div id="scAutoLoading" style="text-align: center; padding: 10px; color: #888;">Detecting...</div>
+                    <div id="scAutoResults" style="display: none;">
+                        <div class="summary-item">
+                            <span class="label">Device</span>
+                            <span class="value" id="sc_det_device">—</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">Platform</span>
+                            <span class="value" id="sc_det_platform">—</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">Browser</span>
+                            <span class="value" id="sc_det_browser">—</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">Location</span>
+                            <span class="value" id="sc_det_country">—</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">Transaction Type</span>
+                            <span class="value" id="sc_det_txn_type">—</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">Recent Txns (24h)</span>
+                            <span class="value" id="sc_det_frequency">—</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">First-time Merchant</span>
+                            <span class="value" id="sc_det_first">—</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="margin-top: 15px;">Pay with Saved Card &#8594;</button>
+        <p style="text-align: center; margin-top: 10px;">
+            <a href="#" onclick="cancelSavedCard(); return false;" style="color: #888; font-size: 0.8rem; text-decoration: none;">Cancel</a>
+        </p>
+    </form>
+    {% endif %}
+
+    <!-- ═══ NEW CARD FORM ═══ -->
+    <form method="POST" action="/payment" id="paymentForm" {% if saved_cards and saved_cards|length > 0 %}style="display: none;"{% endif %}>
+        <div class="form-group">
+            <label for="card_holder">Cardholder Name</label>
+            <input type="text" id="card_holder" name="card_holder" placeholder="John Doe" required>
+        </div>
+
+        <div class="form-group">
+            <label for="card_number">Card Number</label>
+            <input type="text" id="card_number" name="card_number" placeholder="4111 1111 1111 1111"
+                   maxlength="19" required autocomplete="cc-number"
+                   oninput="formatCardNumber(this)">
+        </div>
+
+        <div class="row">
+            <div class="form-group">
+                <label>Expiry Month</label>
+                <select name="expiry_month" required>
+                    <option value="">MM</option>
+                    {% for m in range(1, 13) %}
+                    <option value="{{ '%02d'|format(m) }}">{{ '%02d'|format(m) }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Expiry Year</label>
+                <select name="expiry_year" required>
+                    <option value="">YYYY</option>
+                    {% for y in range(2025, 2036) %}
+                    <option value="{{ y }}">{{ y }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="cvv">CVV</label>
+                <input type="password" id="cvv" name="cvv" placeholder="***"
+                       maxlength="4" required autocomplete="cc-csc">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="amount">Amount ($)</label>
+            <input type="number" id="amount" name="amount" placeholder="0.00"
+                   min="0.01" step="0.01" required>
+        </div>
+
+        <!-- Fraud Detection Metadata -->
+        <div style="border-top: 1px solid rgba(255,255,255,0.1); margin-top: 20px; padding-top: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <p style="color: #00d4ff; font-size: 0.85rem; margin: 0;">&#129302; Transaction Context (for fraud analysis)</p>
+                <!-- Mode toggle -->
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span id="modeLabel" style="font-size: 0.75rem; color: #aaa;">Auto</span>
+                    <label style="position: relative; display: inline-block; width: 44px; height: 24px; margin: 0; cursor: pointer;">
+                        <input type="checkbox" id="contextModeToggle" onchange="toggleContextMode()"
+                               style="opacity: 0; width: 0; height: 0;" checked>
+                        <span style="position: absolute; inset: 0; background: rgba(255,255,255,0.15); border-radius: 24px; transition: 0.3s;"></span>
+                        <span id="toggleDot" style="position: absolute; top: 3px; left: 23px; width: 18px; height: 18px; background: #00d4ff; border-radius: 50%; transition: 0.3s;"></span>
+                    </label>
+                    <span style="font-size: 0.75rem; color: #aaa;">Auto</span>
+                </div>
+            </div>
+            <input type="hidden" name="context_mode" id="contextModeInput" value="auto">
+
+            <!-- ═══ MANUAL MODE ═══ -->
+            <div id="manualFields" style="display: none;">
+                <div class="form-group">
+                    <label for="txn_type">Transaction Type</label>
+                    <select name="txn_type" id="txn_type">
+                        <option value="">Select type</option>
+                        <option value="online_purchase">Online Purchase</option>
+                        <option value="in_store">In-Store / POS</option>
+                        <option value="contactless">Contactless / Tap</option>
+                        <option value="atm_withdrawal">ATM Withdrawal</option>
+                        <option value="phone_order">Phone / Mail Order</option>
+                        <option value="recurring">Recurring / Subscription</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="merchant_category">Merchant Category</label>
+                    <select name="merchant_category" id="merchant_category">
+                        <option value="retail" selected>Retail / Shopping</option>
+                        <option value="food_dining">Food & Dining</option>
+                        <option value="electronics">Electronics / Tech</option>
+                        <option value="travel">Travel / Airlines</option>
+                        <option value="gas_station">Gas Station / Fuel</option>
+                        <option value="entertainment">Entertainment / Gaming</option>
+                        <option value="healthcare">Healthcare / Pharmacy</option>
+                        <option value="utilities">Utilities / Bills</option>
+                        <option value="gift_cards">Gift Cards / Prepaid</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+
+                <div class="row">
+                    <div class="form-group">
+                        <label for="country">Transaction Country</label>
+                        <select name="country" id="country">
+                            <option value="domestic">Domestic</option>
+                            <option value="international">International</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="device_type">Device</label>
+                        <select name="device_type" id="device_type">
+                            <option value="desktop">Desktop / Laptop</option>
+                            <option value="mobile">Mobile Phone</option>
+                            <option value="tablet">Tablet</option>
+                            <option value="pos_terminal">POS Terminal</option>
+                            <option value="other">Other / Unknown</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="form-group">
+                        <label for="txn_frequency">Transactions in last 24h</label>
+                        <input type="number" id="txn_frequency" name="txn_frequency"
+                               placeholder="0" min="0" max="100" value="0">
+                    </div>
+                    <div class="form-group">
+                        <label for="is_first_merchant">First time with this merchant?</label>
+                        <select name="is_first_merchant" id="is_first_merchant">
+                            <option value="no">No</option>
+                            <option value="yes">Yes</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══ AUTO MODE ═══ -->
+            <div id="autoFields">
+                <!-- Hidden fields populated by JS -->
+                <input type="hidden" name="txn_type" id="auto_txn_type">
+                <input type="hidden" name="merchant_category" id="auto_merchant_category">
+                <input type="hidden" name="country" id="auto_country">
+                <input type="hidden" name="device_type" id="auto_device_type">
+                <input type="hidden" name="txn_frequency" id="auto_txn_frequency">
+                <input type="hidden" name="is_first_merchant" id="auto_is_first_merchant">
+
+                <!-- Merchant category still required from user in auto mode -->
+                <div class="form-group">
+                    <label for="auto_merchant_select">Merchant Category <span style="color:#666;">(required)</span></label>
+                    <select id="auto_merchant_select" onchange="updateAutoMerchant()">
+                        <option value="retail" selected>Retail / Shopping</option>
+                        <option value="food_dining">Food & Dining</option>
+                        <option value="electronics">Electronics / Tech</option>
+                        <option value="travel">Travel / Airlines</option>
+                        <option value="gas_station">Gas Station / Fuel</option>
+                        <option value="entertainment">Entertainment / Gaming</option>
+                        <option value="healthcare">Healthcare / Pharmacy</option>
+                        <option value="utilities">Utilities / Bills</option>
+                        <option value="gift_cards">Gift Cards / Prepaid</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+
+                <!-- Auto-detection status -->
+                <div id="autoStatus" style="padding: 15px; border-radius: 10px; background: rgba(0,212,255,0.08); border: 1px solid rgba(0,212,255,0.2);">
+                    <p style="color: #00d4ff; font-size: 0.8rem; margin-bottom: 10px;">&#128269; Auto-detected from your browser:</p>
+                    <div id="autoLoading" style="text-align: center; padding: 10px; color: #888;">Detecting...</div>
+                    <div id="autoResults" style="display: none;">
+                        <div class="summary-item">
+                            <span class="label">Device</span>
+                            <span class="value" id="det_device">—</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">Platform</span>
+                            <span class="value" id="det_platform">—</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">Browser</span>
+                            <span class="value" id="det_browser">—</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">Location</span>
+                            <span class="value" id="det_country">—</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">Transaction Type</span>
+                            <span class="value" id="det_txn_type">—</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">Recent Txns (24h)</span>
+                            <span class="value" id="det_frequency">—</span>
+                        </div>
+                        <div class="summary-item">
+                            <span class="label">First-time Merchant</span>
+                            <span class="value" id="det_first">—</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Proceed to Verify &#8594;</button>
+    </form>
+</div>
+
+<div class="card" style="margin-top: 20px; padding: 20px; text-align: center;">
+    <p style="color: #888; font-size: 0.85rem;">
+        &#128274; Your card details are securely processed.<br>
+        Test card: <strong>4111 1111 1111 1111</strong>
+    </p>
+</div>
+
+<script>
+function formatCardNumber(input) {
+    let value = input.value.replace(/\s/g, '').replace(/\D/g, '');
+    let formatted = value.match(/.{1,4}/g);
+    input.value = formatted ? formatted.join(' ') : '';
+}
+
+let autoDetectedData = null;
+
+function toggleContextMode() {
+    const isAuto = document.getElementById('contextModeToggle').checked;
+    const modeInput = document.getElementById('contextModeInput');
+    const manualDiv = document.getElementById('manualFields');
+    const autoDiv = document.getElementById('autoFields');
+    const dot = document.getElementById('toggleDot');
+    const label = document.getElementById('modeLabel');
+
+    if (isAuto) {
+        modeInput.value = 'auto';
+        manualDiv.style.display = 'none';
+        autoDiv.style.display = 'block';
+        dot.style.left = '23px';
+        dot.style.background = '#00d4ff';
+        label.textContent = 'Auto';
+        // Disable manual fields, enable auto fields
+        manualDiv.querySelectorAll('select, input').forEach(el => el.disabled = true);
+        autoDiv.querySelectorAll('input[type=hidden]').forEach(el => el.disabled = false);
+        // Trigger auto-detection
+        runAutoDetect();
+    } else {
+        modeInput.value = 'manual';
+        manualDiv.style.display = 'block';
+        autoDiv.style.display = 'none';
+        dot.style.left = '3px';
+        dot.style.background = '#ccc';
+        label.textContent = 'Manual';
+        // Enable manual fields, disable auto fields
+        manualDiv.querySelectorAll('select, input').forEach(el => el.disabled = false);
+        autoDiv.querySelectorAll('input[type=hidden]').forEach(el => el.disabled = true);
+    }
+}
+
+function updateAutoMerchant() {
+    const val = document.getElementById('auto_merchant_select').value;
+    document.getElementById('auto_merchant_category').value = val;
+}
+
+async function runAutoDetect() {
+    const loading = document.getElementById('autoLoading');
+    const results = document.getElementById('autoResults');
+    loading.style.display = 'block';
+    results.style.display = 'none';
+
+    try {
+        const email = '';  // email now comes from server session
+        const merchant = document.getElementById('auto_merchant_select').value || 'retail';
+        const tzOffset = new Date().getTimezoneOffset();
+
+        const resp = await fetch('/api/detect-context', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                email: email,
+                merchant_category: merchant,
+                timezone_offset: tzOffset,
+            }),
+        });
+
+        const data = await resp.json();
+        autoDetectedData = data;
+
+        // Fill hidden fields
+        document.getElementById('auto_txn_type').value = data.txn_type;
+        document.getElementById('auto_merchant_category').value = data.merchant_category;
+        document.getElementById('auto_country').value = data.country;
+        document.getElementById('auto_device_type').value = data.device_type;
+        document.getElementById('auto_txn_frequency').value = data.txn_frequency;
+        document.getElementById('auto_is_first_merchant').value = data.is_first_merchant;
+
+        // Display detected info
+        const info = data.detected_info;
+        document.getElementById('det_device').textContent = capitalize(data.device_type);
+        document.getElementById('det_platform').textContent = info.platform;
+        document.getElementById('det_browser').textContent = info.browser;
+        document.getElementById('det_country').textContent = capitalize(data.country);
+        document.getElementById('det_txn_type').textContent = data.txn_type.replace(/_/g, ' ');
+        document.getElementById('det_frequency').textContent = data.txn_frequency;
+        document.getElementById('det_first').textContent = data.is_first_merchant === 'yes' ? 'Yes' : 'No';
+
+        loading.style.display = 'none';
+        results.style.display = 'block';
+    } catch (err) {
+        loading.textContent = 'Detection failed. Please use manual mode.';
+        loading.style.color = '#ff6b6b';
+    }
+}
+
+function capitalize(s) {
+    return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// Auto mode is default — disable manual fields and trigger auto-detection on page load
+document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('manualFields').querySelectorAll('select, input').forEach(el => el.disabled = true);
+    runAutoDetect();
+    // Saved-card form: disable manual, trigger auto
+    const scManual = document.getElementById('scManualFields');
+    if (scManual) {
+        scManual.querySelectorAll('select, input').forEach(el => el.disabled = true);
+        runSavedCardAutoDetect();
+    }
+});
+
+// ── Saved-card context mode toggle ──
+function toggleScContextMode() {
+    const isAuto = document.getElementById('scContextModeToggle').checked;
+    const modeInput = document.getElementById('scContextModeInput');
+    const manualDiv = document.getElementById('scManualFields');
+    const autoDiv = document.getElementById('scAutoFields');
+    const dot = document.getElementById('scToggleDot');
+    const label = document.getElementById('scModeLabel');
+
+    if (isAuto) {
+        modeInput.value = 'auto';
+        manualDiv.style.display = 'none';
+        autoDiv.style.display = 'block';
+        dot.style.left = '23px';
+        dot.style.background = '#00d4ff';
+        label.textContent = 'Auto';
+        manualDiv.querySelectorAll('select, input').forEach(el => el.disabled = true);
+        autoDiv.querySelectorAll('input[type=hidden]').forEach(el => el.disabled = false);
+        runSavedCardAutoDetect();
+    } else {
+        modeInput.value = 'manual';
+        manualDiv.style.display = 'block';
+        autoDiv.style.display = 'none';
+        dot.style.left = '3px';
+        dot.style.background = '#ccc';
+        label.textContent = 'Manual';
+        manualDiv.querySelectorAll('select, input').forEach(el => el.disabled = false);
+        autoDiv.querySelectorAll('input[type=hidden]').forEach(el => el.disabled = true);
+    }
+}
+
+function updateScAutoMerchant() {
+    const val = document.getElementById('sc_merchant_select').value;
+    document.getElementById('sc_auto_merchant_category').value = val;
+}
+
+// ── Saved-card auto-detect (same API, separate hidden fields) ──
+async function runSavedCardAutoDetect() {
+    const loading = document.getElementById('scAutoLoading');
+    const results = document.getElementById('scAutoResults');
+    if (!loading) return;  // no saved cards on page
+    loading.style.display = 'block';
+    results.style.display = 'none';
+
+    try {
+        const merchant = document.getElementById('sc_merchant_select').value || 'retail';
+        const tzOffset = new Date().getTimezoneOffset();
+
+        const resp = await fetch('/api/detect-context', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                email: '',
+                merchant_category: merchant,
+                timezone_offset: tzOffset,
+            }),
+        });
+
+        const data = await resp.json();
+
+        document.getElementById('sc_auto_txn_type').value = data.txn_type;
+        document.getElementById('sc_auto_merchant_category').value = data.merchant_category;
+        document.getElementById('sc_auto_country').value = data.country;
+        document.getElementById('sc_auto_device_type').value = data.device_type;
+        document.getElementById('sc_auto_txn_frequency').value = data.txn_frequency;
+        document.getElementById('sc_auto_is_first_merchant').value = data.is_first_merchant;
+
+        const info = data.detected_info;
+        document.getElementById('sc_det_device').textContent = capitalize(data.device_type);
+        document.getElementById('sc_det_platform').textContent = info.platform;
+        document.getElementById('sc_det_browser').textContent = info.browser;
+        document.getElementById('sc_det_country').textContent = capitalize(data.country);
+        document.getElementById('sc_det_txn_type').textContent = data.txn_type.replace(/_/g, ' ');
+        document.getElementById('sc_det_frequency').textContent = data.txn_frequency;
+        document.getElementById('sc_det_first').textContent = data.is_first_merchant === 'yes' ? 'Yes' : 'No';
+
+        loading.style.display = 'none';
+        results.style.display = 'block';
+    } catch (err) {
+        loading.textContent = 'Detection failed. Please use manual mode.';
+        loading.style.color = '#ff6b6b';
+    }
+}
+
+// ── Saved Card helpers ──────────────────────────────────────
+function selectSavedCard(id, masked, holder, expiry) {
+    document.getElementById('savedCardId').value = id;
+    document.getElementById('selectedCardInfo').textContent = masked + '  •  ' + holder + '  •  Exp ' + expiry;
+    document.getElementById('savedCardForm').style.display = 'block';
+    document.getElementById('paymentForm').style.display = 'none';
+    const list = document.getElementById('savedCardsList');
+    if (list) list.style.display = 'none';
+    runSavedCardAutoDetect();
+    document.getElementById('saved_cvv').focus();
+}
+
+function cancelSavedCard() {
+    document.getElementById('savedCardForm').style.display = 'none';
+    const list = document.getElementById('savedCardsList');
+    if (list) list.style.display = 'block';
+}
+
+function showNewCardForm() {
+    document.getElementById('paymentForm').style.display = 'block';
+    const list = document.getElementById('savedCardsList');
+    if (list) list.parentElement.style.display = 'none';
+    document.getElementById('savedCardForm').style.display = 'none';
+}
+</script>
+{% endblock %}

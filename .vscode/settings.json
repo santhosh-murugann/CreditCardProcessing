@@ -1,0 +1,15 @@
+{
+  "markdown.preview.breaks": true,
+  "markdown.preview.fontSize": 14,
+  "[markdown]": {
+    "editor.wordWrap": "on",
+    "editor.quickSuggestions": {
+      "other": false,
+      "comments": false,
+      "strings": false
+    }
+  },
+  "workbench.editorAssociations": {
+    "*.md": "vscode.markdown.preview.editor"
+  }
+}
