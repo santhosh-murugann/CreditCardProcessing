@@ -1,0 +1,13 @@
+# Virtual environment
+.venv/
+__pycache__/
+
+# Large dataset (exceeds GitHub 100 MB limit)
+dataset/creditcard.csv
+
+# OS files
+.DS_Store
+
+# IDE
+.vscode/
+*.pyc
